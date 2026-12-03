@@ -8061,6 +8061,41 @@ async def achievements_leaderboard(interaction: discord.Interaction) -> None:
     await log_interaction(interaction, action="achievements_leaderboard", success=True)
 
 
+QUOTE_API_URL = "https://api.quotable.io/random"
+QUOTE_FALLBACK_API_URL = "https://zenquotes.io/api/random"
+
+
+def fetch_quote(category: str = "random") -> tuple[str, str]:
+    """Return (text, author) from the first quote source that answers.
+
+    Quotable's host stopped resolving, so ZenQuotes is a live fallback. It does
+    not support category tags, so a category request degrades to a random quote
+    rather than failing the command.
+    """
+    urls = []
+    if category and category != "random":
+        urls.append(f"{QUOTE_API_URL}?tags={urllib.parse.quote(category)}")
+    urls.append(QUOTE_API_URL)
+    for url in urls:
+        try:
+            payload = fetch_json_url(url, FUN_API_TIMEOUT_SECONDS)
+        except (OSError, RuntimeError, ValueError):
+            continue
+        if isinstance(payload, dict):
+            text = str(payload.get("content") or "").strip()
+            if text:
+                return text, str(payload.get("author") or "Unknown")
+    try:
+        payload = fetch_json_url(QUOTE_FALLBACK_API_URL, FUN_API_TIMEOUT_SECONDS)
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise RuntimeError("No quote service reachable.") from exc
+    if isinstance(payload, list) and payload and isinstance(payload[0], dict):
+        text = str(payload[0].get("q") or "").strip()
+        if text:
+            return text, str(payload[0].get("a") or "Unknown")
+    raise RuntimeError("No quote service returned a usable quote.")
+
+
 @bot.tree.command(name="quote", description="Get a random inspirational or funny quote.")
 @app_commands.describe(category="Category of quote")
 @app_commands.choices(
@@ -8078,17 +8113,8 @@ async def quote(
 ) -> None:
     if not await ensure_interaction_command_access(interaction, "quote"):
         return
-    api_url = "https://api.quotable.io/random"
-    if category and category != "random":
-        api_url = f"https://api.quotable.io/random?tags={category}"
     try:
-        payload = fetch_json_url(api_url, FUN_API_TIMEOUT_SECONDS)
-        if isinstance(payload, dict):
-            quote_text = str(payload.get("content", ""))
-            author = str(payload.get("author", "Unknown"))
-        else:
-            quote_text = "No quote found."
-            author = "Unknown"
+        quote_text, author = fetch_quote(category)
         embed = discord.Embed(
             title="💭 Quote",
             description=f'*"{quote_text}"*\n\n— {author}',
@@ -8097,7 +8123,7 @@ async def quote(
         await interaction.response.send_message(embed=embed, ephemeral=COMMAND_RESPONSES_EPHEMERAL)
         await log_interaction(interaction, action="quote", reason=truncate_log_text(quote_text), success=True)
     except Exception as exc:
-        await reply_ephemeral(interaction, f"Failed to fetch a quote: {exc}")
+        await reply_ephemeral(interaction, "Could not reach a quote service just now. Please try again in a moment.")
         await log_interaction(interaction, action="quote", reason=str(exc), success=False)
 
 

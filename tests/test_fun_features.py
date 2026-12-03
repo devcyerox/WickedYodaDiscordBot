@@ -175,3 +175,51 @@ def test_translation_store_and_settings(tmp_path: Path, monkeypatch) -> None:
     assert loaded["flag_translation_mode"] == "ephemeral"
     assert loaded["channel_auto_translate_channel_ids"] == [1001, 1002]
     assert loaded["channel_auto_translate_target_lang"] == "es"
+
+
+def test_fetch_quote_falls_back_when_primary_dns_fails(tmp_path: Path, monkeypatch) -> None:
+    bot = _load_bot_module(tmp_path, monkeypatch)
+    calls: list[str] = []
+
+    def fake_fetch(url: str, timeout_seconds: int, **kwargs):
+        calls.append(url)
+        if "quotable" in url:
+            raise OSError("[Errno -3] Temporary failure in name resolution")
+        return [{"q": "Fallback wisdom", "a": "Tester"}]
+
+    monkeypatch.setattr(bot, "fetch_json_url", fake_fetch)
+
+    assert bot.fetch_quote("random") == ("Fallback wisdom", "Tester")
+    assert any("quotable" in url for url in calls)
+    assert any("zenquotes" in url for url in calls)
+
+
+def test_fetch_quote_prefers_primary_and_skips_fallback(tmp_path: Path, monkeypatch) -> None:
+    bot = _load_bot_module(tmp_path, monkeypatch)
+    calls: list[str] = []
+
+    def fake_fetch(url: str, timeout_seconds: int, **kwargs):
+        calls.append(url)
+        return {"content": "Primary wisdom", "author": "Primary Author"}
+
+    monkeypatch.setattr(bot, "fetch_json_url", fake_fetch)
+
+    assert bot.fetch_quote("wisdom") == ("Primary wisdom", "Primary Author")
+    assert calls[0].endswith("?tags=wisdom")
+    assert not any("zenquotes" in url for url in calls)
+
+
+def test_fetch_quote_raises_when_every_source_fails(tmp_path: Path, monkeypatch) -> None:
+    bot = _load_bot_module(tmp_path, monkeypatch)
+
+    def fake_fetch(url: str, timeout_seconds: int, **kwargs):
+        raise OSError("no route to host")
+
+    monkeypatch.setattr(bot, "fetch_json_url", fake_fetch)
+
+    try:
+        bot.fetch_quote("random")
+    except RuntimeError as exc:
+        assert "No quote service reachable" in str(exc)
+    else:
+        raise AssertionError("fetch_quote should raise when no source answers")
