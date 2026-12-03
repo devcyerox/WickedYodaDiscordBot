@@ -8125,14 +8125,14 @@ def fetch_quote(category: str = "random") -> tuple[str, str]:
     still returns a quote rather than a user-facing error.
     """
     if category and category != "random":
-        return random.choice(QUOTE_FALLBACKS[category])
+        return random.choice(QUOTE_FALLBACKS[category])  # nosec B311
     try:
         live = _zenquote_payload(fetch_json_url(QUOTE_API_URL, FUN_API_TIMEOUT_SECONDS))
     except (OSError, RuntimeError, ValueError):
         live = None
     if live:
         return live
-    return random.choice(tuple(q for quotes in QUOTE_FALLBACKS.values() for q in quotes))
+    return random.choice(tuple(q for quotes in QUOTE_FALLBACKS.values() for q in quotes))  # nosec B311
 
 
 @bot.tree.command(name="quote", description="Get a random inspirational or funny quote.")
