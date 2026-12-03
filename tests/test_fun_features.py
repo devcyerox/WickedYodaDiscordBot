@@ -177,49 +177,52 @@ def test_translation_store_and_settings(tmp_path: Path, monkeypatch) -> None:
     assert loaded["channel_auto_translate_target_lang"] == "es"
 
 
-def test_fetch_quote_falls_back_when_primary_dns_fails(tmp_path: Path, monkeypatch) -> None:
+def test_fetch_quote_never_calls_the_retired_host(tmp_path: Path, monkeypatch) -> None:
     bot = _load_bot_module(tmp_path, monkeypatch)
     calls: list[str] = []
 
     def fake_fetch(url: str, timeout_seconds: int, **kwargs):
         calls.append(url)
-        if "quotable" in url:
-            raise OSError("[Errno -3] Temporary failure in name resolution")
-        return [{"q": "Fallback wisdom", "a": "Tester"}]
+        return [{"q": "Live wisdom", "a": "Tester"}]
 
     monkeypatch.setattr(bot, "fetch_json_url", fake_fetch)
 
-    assert bot.fetch_quote("random") == ("Fallback wisdom", "Tester")
-    assert any("quotable" in url for url in calls)
-    assert any("zenquotes" in url for url in calls)
+    assert bot.fetch_quote("random") == ("Live wisdom", "Tester")
+    assert calls and all("zenquotes" in url for url in calls)
+    assert not any("quotable" in url for url in calls)
 
 
-def test_fetch_quote_prefers_primary_and_skips_fallback(tmp_path: Path, monkeypatch) -> None:
+def test_fetch_quote_serves_a_category_without_network(tmp_path: Path, monkeypatch) -> None:
     bot = _load_bot_module(tmp_path, monkeypatch)
     calls: list[str] = []
 
     def fake_fetch(url: str, timeout_seconds: int, **kwargs):
         calls.append(url)
-        return {"content": "Primary wisdom", "author": "Primary Author"}
+        raise AssertionError("a category must not make a network call")
 
     monkeypatch.setattr(bot, "fetch_json_url", fake_fetch)
 
-    assert bot.fetch_quote("wisdom") == ("Primary wisdom", "Primary Author")
-    assert calls[0].endswith("?tags=wisdom")
-    assert not any("zenquotes" in url for url in calls)
+    assert bot.fetch_quote("wisdom") in bot.QUOTE_FALLBACKS["wisdom"]
+    assert calls == []
 
 
-def test_fetch_quote_raises_when_every_source_fails(tmp_path: Path, monkeypatch) -> None:
+def test_fetch_quote_falls_back_when_the_live_api_fails(tmp_path: Path, monkeypatch) -> None:
     bot = _load_bot_module(tmp_path, monkeypatch)
 
     def fake_fetch(url: str, timeout_seconds: int, **kwargs):
-        raise OSError("no route to host")
+        raise OSError("[Errno -2] Name or service not known")
 
     monkeypatch.setattr(bot, "fetch_json_url", fake_fetch)
 
-    try:
-        bot.fetch_quote("random")
-    except RuntimeError as exc:
-        assert "No quote service reachable" in str(exc)
-    else:
-        raise AssertionError("fetch_quote should raise when no source answers")
+    pooled = {q for quotes in bot.QUOTE_FALLBACKS.values() for q in quotes}
+    assert bot.fetch_quote("random") in pooled
+
+
+def test_bot_source_does_not_reference_the_retired_quote_host() -> None:
+    """Guard: the dead host must not be reintroduced by a copy-paste from an old branch."""
+    import pathlib
+
+    import bot as bot_module
+
+    source = pathlib.Path(bot_module.__file__).read_text(encoding="utf-8")
+    assert "quotable.io" not in source.lower()

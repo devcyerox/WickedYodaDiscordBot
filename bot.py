@@ -8061,39 +8061,78 @@ async def achievements_leaderboard(interaction: discord.Interaction) -> None:
     await log_interaction(interaction, action="achievements_leaderboard", success=True)
 
 
-QUOTE_API_URL = "https://api.quotable.io/random"
-QUOTE_FALLBACK_API_URL = "https://zenquotes.io/api/random"
+QUOTE_API_URL = "https://zenquotes.io/api/random"
+
+# Curated quotes per category. ZenQuotes has no tag support and the previous provider is
+# retired, so categories are answered locally: no network call, and
+# the choice stays meaningful instead of silently degrading to a random quote.
+QUOTE_FALLBACKS: dict[str, tuple[tuple[str, str], ...]] = {
+    "inspirational": (
+        ("It always seems impossible until it's done.", "Nelson Mandela"),
+        ("The best way to predict the future is to invent it.", "Alan Kay"),
+        ("Whether you think you can or you think you can't, you're right.", "Henry Ford"),
+        ("Fall seven times, stand up eight.", "Japanese proverb"),
+        ("Do what you can, with what you have, where you are.", "Theodore Roosevelt"),
+        ("The only way out is through.", "Robert Frost"),
+    ),
+    "funny": (
+        ("I can resist everything except temptation.", "Oscar Wilde"),
+        ("Behind every great man is a woman rolling her eyes.", "Jim Carrey"),
+        ("I didn't fail the test, I just found 100 ways to do it wrong.", "Benjamin Franklin"),
+        ("If at first you don't succeed, skydiving is definitely not for you.", "Steven Wright"),
+        ("I intend to live forever. So far, so good.", "Steven Wright"),
+    ),
+    "programming": (
+        ("Premature optimization is the root of all evil.", "Donald Knuth"),
+        ("Simplicity is prerequisite for reliability.", "Edsger Dijkstra"),
+        ("Talk is cheap. Show me the code.", "Linus Torvalds"),
+        (
+            "Any fool can write code that a computer can understand. Good programmers write code that humans can understand.",
+            "Martin Fowler",
+        ),
+        ("Make it work, make it right, make it fast.", "Kent Beck"),
+    ),
+    "wisdom": (
+        ("Knowing yourself is the beginning of all wisdom.", "Aristotle"),
+        ("The only true wisdom is in knowing you know nothing.", "Socrates"),
+        ("In the middle of difficulty lies opportunity.", "Albert Einstein"),
+        (
+            "A fool thinks himself to be wise, but a wise man knows himself to be a fool.",
+            "William Shakespeare",
+        ),
+        ("Patience is bitter, but its fruit is sweet.", "Aristotle"),
+    ),
+}
+
+
+def _zenquote_payload(payload: object) -> tuple[str, str] | None:
+    """Pull text and author out of ZenQuotes' ``[{"q": ..., "a": ...}]`` response."""
+    if not isinstance(payload, list) or not payload:
+        return None
+    first = payload[0]
+    if not isinstance(first, dict):
+        return None
+    text = str(first.get("q") or "").strip()
+    author = str(first.get("a") or "").strip() or "Unknown"
+    return (text, author) if text else None
 
 
 def fetch_quote(category: str = "random") -> tuple[str, str]:
-    """Return (text, author) from the first quote source that answers.
+    """Return (text, author) and never raise.
 
-    Quotable's host stopped resolving, so ZenQuotes is a live fallback. It does
-    not support category tags, so a category request degrades to a random quote
-    rather than failing the command.
+    A category is answered from the curated pool so the choice means something. ``random``
+    asks ZenQuotes and falls back to the same pool, so a dead or rate-limited upstream
+    still returns a quote rather than a user-facing error.
     """
-    urls = []
     if category and category != "random":
-        urls.append(f"{QUOTE_API_URL}?tags={urllib.parse.quote(category)}")
-    urls.append(QUOTE_API_URL)
-    for url in urls:
-        try:
-            payload = fetch_json_url(url, FUN_API_TIMEOUT_SECONDS)
-        except (OSError, RuntimeError, ValueError):
-            continue
-        if isinstance(payload, dict):
-            text = str(payload.get("content") or "").strip()
-            if text:
-                return text, str(payload.get("author") or "Unknown")
+        return random.choice(QUOTE_FALLBACKS[category])
     try:
-        payload = fetch_json_url(QUOTE_FALLBACK_API_URL, FUN_API_TIMEOUT_SECONDS)
-    except (OSError, RuntimeError, ValueError) as exc:
-        raise RuntimeError("No quote service reachable.") from exc
-    if isinstance(payload, list) and payload and isinstance(payload[0], dict):
-        text = str(payload[0].get("q") or "").strip()
-        if text:
-            return text, str(payload[0].get("a") or "Unknown")
-    raise RuntimeError("No quote service returned a usable quote.")
+        live = _zenquote_payload(fetch_json_url(QUOTE_API_URL, FUN_API_TIMEOUT_SECONDS))
+    except (OSError, RuntimeError, ValueError):
+        live = None
+    if live:
+        return live
+    return random.choice(tuple(q for quotes in QUOTE_FALLBACKS.values() for q in quotes))
 
 
 @bot.tree.command(name="quote", description="Get a random inspirational or funny quote.")
