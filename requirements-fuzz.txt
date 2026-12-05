@@ -1,0 +1,9 @@
+# Fuzzing toolchain. Hash-pinned so CI installs exactly the audited wheel.
+# The harness itself imports only the standard library and app.moderation_ext,
+# so the bot runtime dependencies are deliberately not installed here.
+#
+# One hash per supported interpreter so CI (3.12) and local runs (3.13) both
+# verify against the same pinned release.
+atheris==3.1.0 \
+    --hash=sha256:ec5e11f21a4c197fe91f7aea2b2de88e623c73a21fc07b105ac6329a1588457b \
+    --hash=sha256:f8a9f51ce8369026e8eb7b7174835e8c4c85a1a6db5d9add36c15100779d2a39
