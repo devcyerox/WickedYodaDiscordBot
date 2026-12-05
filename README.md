@@ -281,8 +281,24 @@ GitHub workflows included:
 - `.github/workflows/dependency-review.yml` - dependency risk gate for pull requests
 - `.github/workflows/python-vulnerability-scan.yml` - scheduled + on-change `pip-audit`
 - `.github/workflows/sbom.yml` - CycloneDX SBOM generation artifact
+- `.github/workflows/fuzz.yml` - Atheris fuzzing of the pure moderation helpers, plus ClusterFuzzLite config in `.clusterfuzzlite/`
 - `.github/workflows/scorecards.yml` - weekly OSSF Scorecards analysis
 - `.github/dependabot.yml` - weekly dependency updates
+
+## Security
+
+Security policy and the implemented control baseline are documented in
+[`SECURITY.md`](SECURITY.md). Report vulnerabilities privately to
+`wicked@wickedyoda.com`; do not open a public issue for an unpatched flaw.
+
+## Licence
+
+This project is licensed under the **GNU General Public License v3.0**
+(`GPL-3.0`). The full text is in [`LICENSE`](LICENSE).
+
+```text
+SPDX-License-Identifier: GPL-3.0-only
+```
 
 ## Run With Docker Compose
 

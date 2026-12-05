@@ -74,6 +74,9 @@ jobs:
         run: |
           set +e
           scan_exit_code=0
+          # .clusterfuzzlite/Dockerfile is a build-only image consumed by ClusterFuzzLite.
+          # Its base builder installs dependencies as root by design, so DS002 (no USER)
+          # is expected there and cannot be fixed without breaking the fuzz build.
           for attempt in 1 2; do
             docker run --rm \
             -v "${{ github.workspace }}:/workspace" \
@@ -83,6 +86,7 @@ jobs:
             --severity HIGH,CRITICAL \
             --scanners vuln,misconfig,secret \
             --ignore-unfixed \
+            --skip-dirs .clusterfuzzlite \
             --format sarif \
             --output trivy-fs.sarif \
             --exit-code 1 \

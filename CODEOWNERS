@@ -1,0 +1,4 @@
+# Default owners for everything in the repository.
+# GitHub requests a review from these owners on every pull request when
+# "Require review from Code Owners" is enabled on the main ruleset.
+* @wickedyoda
