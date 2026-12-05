@@ -36,7 +36,8 @@ Do not open public issues for unpatched security vulnerabilities.
 
 Aligned with the project legal terms and privacy policy at:
 
-- `https://wickedyoda.com/?p=3460`
+- `https://www.wickedyoda.com/wickedyoda-little-helper-bot/`
+  - WickedYoda Little Helper Bot — Terms of Service and Privacy Policy
   - Posted: March 2, 2026
 - Discord Developer Terms of Service:
   - `https://support-dev.discord.com/hc/en-us/articles/8562894815383-Discord-Developer-Terms-of-Service`
@@ -58,9 +59,9 @@ This project implements the following controls to align with Discord developer s
   - No public self-signup route
   - Admin-controlled account provisioning and privilege management
 - Password and account protections:
-  - Password hashing at rest
-  - Password complexity policy enforcement
-  - Forced password rotation every 90 days
+  - Password hashing at rest (scrypt; older hashes upgraded on successful login)
+  - Password complexity policy enforcement: minimum 12 characters, at least 2 numbers, at least 1 symbol
+  - Forced password rotation every 90 days (`PASSWORD_ROTATION_DAYS`)
   - Existing users can update password/email/profile fields in `My Account`
   - Login attempt throttling to reduce brute-force risk
 - Session and browser protections:
@@ -84,6 +85,23 @@ This project implements the following controls to align with Discord developer s
   - Security-focused documentation maintained in:
     - `SECURITY.md`
     - `wiki/Security-Hardening.md`
+
+## Data Retained By This Project
+
+Stated here because the privacy notice is written for bot users, not for the
+operational database:
+
+- Discord identifiers: guild, channel, user, role and message IDs
+- Role mappings, invite codes and their ownership
+- Command usage records and timestamps
+- Moderation records: warnings, cases, notes, reports and appeals, including a
+  message excerpt of up to 500 characters taken from the triggering message
+- Web admin accounts: display name, email address and password hash (scrypt)
+- Bot settings and feature configuration
+
+Message content is stored only as the moderation excerpt above, plus any copy
+an operator's configured log channel retains on Discord's side. Retention
+windows are configurable; deletion requests go to the contact in this policy.
 
 ## Scope Notes
 
