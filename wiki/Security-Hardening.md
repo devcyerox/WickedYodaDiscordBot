@@ -18,7 +18,7 @@ This document tracks the active security controls implemented in the bot and web
   - email
   - password
 - Password policy:
-  - minimum 6 characters
+  - minimum 12 characters
   - at least 2 numbers
   - at least 1 symbol
 - Forced password rotation every 90 days
