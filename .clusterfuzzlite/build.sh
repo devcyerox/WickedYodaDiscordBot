@@ -5,8 +5,8 @@
 # $OUT with a .options file beside it. ClusterFuzzLite invokes each
 # $OUT/fuzz_* executable; the harness itself calls atheris.Fuzz().
 
-pip3 install --no-cache-dir -r "$SRC"/requirements.txt
-
+# ClusterFuzzLite's Python base builder already ships Atheris and the standard
+# library, which is all this harness needs — no pip install is required here.
 # The harness imports `app.moderation_ext`; ship the package beside the
 # binaries so the fuzzer resolves it regardless of working directory.
 cp -r "$SRC/app" "$OUT/app"
